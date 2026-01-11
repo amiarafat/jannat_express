@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>জান্নাত এক্সপ্রেস: ভোট রান</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans Bengali', sans-serif;
+            overflow: hidden;
+            touch-action: none;
+            background-color: #f0fdf4;
+        }
+        
+        #gameCanvas {
+            display: block;
+            margin: 0 auto;
+            background: linear-gradient(to bottom, #4ade80, #ecfccb);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            border-radius: 4px;
+        }
+
+        .modal {
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(8px);
+        }
+
+        .animate-bounce-slow {
+            animation: bounce 2s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(-5%); }
+            50% { transform: translateY(5%); }
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col items-center justify-center bg-green-50">
+
+    <!-- UI Overlay -->
+    <div id="ui-layer" class="absolute inset-0 pointer-events-none flex flex-col justify-between p-4 max-w-md mx-auto w-full z-10">
+        <div class="flex justify-between items-start">
+            <div class="flex flex-col gap-2">
+                <div class="bg-white p-2 rounded-xl shadow-lg border-2 border-green-500 w-36">
+                    <p class="text-[10px] text-green-900 uppercase font-black tracking-wider">জান্নাত স্ট্যাটাস</p>
+                    <p id="jannatDisplay" class="text-xl font-black text-green-600">0</p>
+                </div>
+                <div class="bg-white p-2 rounded-xl shadow-lg border-2 border-yellow-500 w-36">
+                    <p class="text-[10px] text-yellow-900 uppercase font-black tracking-wider">গণতন্ত্র লেভেল</p>
+                    <p id="democracyDisplay" class="text-xl font-black text-yellow-600">0</p>
+                </div>
+            </div>
+            
+            <div class="bg-white p-3 rounded-xl shadow-lg border-2 border-orange-400 hidden" id="highScoreBox">
+                <p class="text-xs text-orange-900 uppercase font-bold tracking-wider">সেরা স্কোর</p>
+                <p id="highScoreDisplay" class="text-2xl font-black text-orange-500">0</p>
+            </div>
+        </div>
+        
+        <div class="text-center pb-10" id="controlsHint">
+             <span class="inline-block bg-black/30 text-white px-4 py-1 rounded-full text-xs font-bold backdrop-blur-sm animate-pulse">ডানে বা বামে সরাতে ট্যাপ করুন</span>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Start Screen Modal -->
+    <div id="startScreen" class="modal fixed inset-0 z-20 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl p-8 max-w-sm w-full text-center shadow-2xl border-4 border-green-600">
+            <h1 class="text-4xl font-extrabold text-green-700 mb-2 tracking-tight">জান্নাত এক্সপ্রেস</h1>
+            <p class="text-gray-500 mb-6 text-sm font-medium">"সঠিক জায়গায় ভোট দিন, সরাসরি জান্নাতে যান!"</p>
+            
+            <div class="space-y-3 mb-8 text-left bg-green-50 p-4 rounded-xl border border-green-100">
+                <div class="flex items-center space-x-3">
+                    <span class="text-2xl bg-white rounded-full p-1 shadow-sm">⚖️/🪷</span>
+                    <span class="text-sm text-gray-700 font-semibold"><span class="text-green-600">জান্নাত পয়েন্ট</span> যোগ হবে</span>
+                </div>
+                <div class="flex items-center space-x-3">
+                    <span class="text-2xl bg-white rounded-full p-1 shadow-sm">🌾</span>
+                    <span class="text-sm text-gray-700 font-semibold"><span class="text-yellow-600">গণতন্ত্র পয়েন্ট</span> যোগ হবে</span>
+                </div>
+                <div class="flex items-center space-x-3 mt-4 pt-2 border-t border-green-200">
+                    <span class="text-2xl bg-white rounded-full p-1 shadow-sm">🧠</span>
+                    <span class="text-sm text-red-600 font-bold uppercase">যুক্তি ও বাস্তব জ্ঞান এড়িয়ে চলুন!</span>
+                </div>
+            </div>
+
+            <button onclick="startGame()" class="w-full bg-gradient-to-r from-green-600 to-green-500 text-white font-black py-4 px-6 rounded-xl shadow-lg transform transition active:scale-95 text-xl animate-bounce-slow border-b-4 border-green-800">
+                ক্যাম্পেইন শুরু করুন
+            </button>
+        </div>
+    </div>
+
+    <!-- Game Over Modal -->
+    <div id="gameOverScreen" class="modal fixed inset-0 z-20 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-xl p-6 max-w-sm w-full text-center shadow-2xl border-4 border-red-500">
+            <h2 class="text-3xl font-bold text-red-600 mb-2 uppercase">ধরা খেয়েছেন!</h2>
+            <p id="deathMessage" class="text-gray-800 font-medium mb-4 italic"></p>
+            
+            <div class="grid grid-cols-2 gap-2 mb-6">
+                <div class="bg-green-50 p-3 rounded-lg border border-green-200">
+                    <p class="text-[10px] text-green-700 uppercase font-bold">জান্নাত</p>
+                    <p id="finalJannat" class="text-2xl font-black text-green-600">0</p>
+                </div>
+                <div class="bg-yellow-50 p-3 rounded-lg border border-yellow-200">
+                    <p class="text-[10px] text-yellow-700 uppercase font-bold">গণতন্ত্র</p>
+                    <p id="finalDemocracy" class="text-2xl font-black text-yellow-600">0</p>
+                </div>
+            </div>
+
+            <button onclick="resetGame()" class="w-full bg-gray-800 hover:bg-gray-900 text-white font-bold py-3 px-6 rounded-full shadow-lg transform transition active:scale-95">
+                আবার চেষ্টা করুন
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let GAME_WIDTH = Math.min(window.innerWidth, 480);
+        let GAME_HEIGHT = window.innerHeight;
+        
+        function resize() {
+            GAME_WIDTH = Math.min(window.innerWidth, 480);
+            GAME_HEIGHT = window.innerHeight;
+            canvas.width = GAME_WIDTH;
+            canvas.height = GAME_HEIGHT;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        let isPlaying = false;
+        let jannatScore = 0;
+        let democracyScore = 0;
+        let highScore = localStorage.getItem('jannat_high_score') || 0;
+        let speedMultiplier = 1;
+        let frameCount = 0;
+        let particles = [];
+        let objects = [];
+        let animationId = null;
+        
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        const audioCtx = new AudioContext();
+        
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            if (type === 'collect') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+                gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+            } else {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+            }
+        }
+
+        const player = {
+            w: 70, h: 70, x: 0, y: 0, vx: 0,
+            init: function() {
+                this.x = GAME_WIDTH / 2 - 35;
+                this.y = GAME_HEIGHT - 130;
+                this.vx = 0;
+            },
+            draw: function() {
+                // Outer glow/shadow for character
+                ctx.save();
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = 'rgba(255, 255, 255, 0.8)';
+                
+                // White background circle for the character
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(this.x + 35, this.y + 35, 34, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Green border
+                ctx.strokeStyle = '#16a34a';
+                ctx.lineWidth = 4;
+                ctx.stroke();
+                ctx.restore();
+
+                // Character Emoji
+                ctx.font = '55px serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('👳', this.x + 35, this.y + 38);
+            },
+            update: function() {
+                this.x += this.vx;
+                this.vx *= 0.85; // Friction
+                if (this.x < 0) { this.x = 0; this.vx = 0; }
+                if (this.x + this.w > GAME_WIDTH) { this.x = GAME_WIDTH - this.w; this.vx = 0; }
+            }
+        };
+
+        const itemTypes = [
+            { type: 'jannat', emoji: '⚖️', score: 50, text: 'জান্নাত +৫০', color: '#16a34a' },
+            { type: 'jannat', emoji: '🪷', score: 30, text: 'জান্নাত +৩০', color: '#db2777' },
+            { type: 'democracy', emoji: '🌾', score: 20, text: 'গণতন্ত্র +২০', color: '#ca8a04' },
+            { type: 'bad', emoji: '🧠', text: 'যুক্তি!', color: '#dc2626' },
+            { type: 'bad', emoji: '🚓', text: 'পুলিশ!', color: '#1f2937' }
+        ];
+
+        function spawnObject() {
+            const rand = Math.random();
+            let selected;
+            if (rand < 0.25) selected = itemTypes[3];
+            else if (rand < 0.35) selected = itemTypes[4];
+            else if (rand < 0.60) selected = itemTypes[0];
+            else if (rand < 0.80) selected = itemTypes[2];
+            else selected = itemTypes[1];
+            
+            objects.push({
+                x: Math.random() * (GAME_WIDTH - 60) + 10,
+                y: -60, w: 50, h: 50,
+                speed: (4 + Math.random() * 2) * speedMultiplier,
+                ...selected
+            });
+        }
+
+        function spawnParticle(x, y, text, color) {
+            particles.push({ x, y, text, color, life: 1.0, vy: -2 });
+        }
+
+        let isTouchLeft = false, isTouchRight = false, isKeyLeft = false, isKeyRight = false;
+        window.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') isKeyLeft = true; if (e.key === 'ArrowRight') isKeyRight = true; });
+        window.addEventListener('keyup', e => { if (e.key === 'ArrowLeft') isKeyLeft = false; if (e.key === 'ArrowRight') isKeyRight = false; });
+        
+        canvas.addEventListener('touchstart', e => {
+            const touchX = e.touches[0].clientX;
+            if (touchX < window.innerWidth / 2) isTouchLeft = true; else isTouchRight = true;
+        }, {passive: false});
+        canvas.addEventListener('touchend', () => { isTouchLeft = false; isTouchRight = false; });
+
+        function gameLoop() {
+            if (!isPlaying) return;
+            
+            // 1. Clear Canvas
+            ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+            // 2. Draw Lane Decor
+            ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+            ctx.lineWidth = 4; ctx.setLineDash([30, 30]);
+            ctx.beginPath(); ctx.moveTo(GAME_WIDTH/2, 0); ctx.lineTo(GAME_WIDTH/2, GAME_HEIGHT); ctx.stroke();
+            ctx.setLineDash([]); // Reset dash for others
+
+            // 3. Update & Draw Player
+            if (isKeyLeft || isTouchLeft) player.vx -= 1.8;
+            if (isKeyRight || isTouchRight) player.vx += 1.8;
+            player.update();
+            player.draw();
+
+            // 4. Update & Draw Objects
+            if (frameCount % Math.max(15, 50 - Math.floor((jannatScore + democracyScore)/100)) === 0) spawnObject();
+
+            for (let i = objects.length - 1; i >= 0; i--) {
+                let obj = objects[i];
+                obj.y += obj.speed;
+
+                // Collision detection
+                if (player.x < obj.x + obj.w && player.x + player.w > obj.x && player.y < obj.y + obj.h && player.y + player.h > obj.y) {
+                    if (obj.type === 'jannat') {
+                        jannatScore += obj.score;
+                        playSound('collect');
+                        spawnParticle(player.x, player.y, obj.text, obj.color);
+                        objects.splice(i, 1);
+                    } else if (obj.type === 'democracy') {
+                        democracyScore += obj.score;
+                        playSound('collect');
+                        spawnParticle(player.x, player.y, obj.text, obj.color);
+                        objects.splice(i, 1);
+                    } else {
+                        playSound('hit');
+                        endGame(obj.emoji === '🧠' ? "আপনি ভুলবশত যুক্তি ব্যবহার শুরু করেছেন!" : "বাস্তবতা আপনাকে ধরে ফেলেছে!");
+                        return;
+                    }
+                    speedMultiplier += 0.005;
+                } else if (obj.y > GAME_HEIGHT) {
+                    objects.splice(i, 1);
+                } else {
+                    // Draw the falling item
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath(); ctx.arc(obj.x + 25, obj.y + 25, 28, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = obj.type === 'bad' ? '#ef4444' : '#fbbf24';
+                    ctx.lineWidth = 2; ctx.stroke();
+                    ctx.font = '35px serif';
+                    ctx.fillText(obj.emoji, obj.x + 25, obj.y + 27);
+                }
+            }
+
+            // 5. Update & Draw Particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.y += p.vy; p.life -= 0.02;
+                if(p.life <= 0) {
+                    particles.splice(i, 1);
+                } else {
+                    ctx.save();
+                    ctx.fillStyle = p.color; ctx.globalAlpha = p.life;
+                    ctx.font = 'bold 22px sans-serif';
+                    ctx.fillText(p.text, p.x + 35, p.y);
+                    ctx.restore();
+                }
+            }
+
+            // 6. Update UI
+            document.getElementById('jannatDisplay').innerText = jannatScore;
+            document.getElementById('democracyDisplay').innerText = democracyScore;
+            
+            frameCount++;
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        function startGame() {
+            if (animationId) cancelAnimationFrame(animationId);
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('ui-layer').classList.remove('opacity-50');
+            
+            isPlaying = true; 
+            jannatScore = 0; 
+            democracyScore = 0; 
+            speedMultiplier = 1; 
+            objects = []; 
+            particles = []; 
+            frameCount = 0;
+            player.init();
+            
+            gameLoop();
+        }
+
+        function endGame(reason) {
+            isPlaying = false;
+            if (animationId) cancelAnimationFrame(animationId);
+            
+            const total = jannatScore + democracyScore;
+            if (total > highScore) { 
+                highScore = total; 
+                localStorage.setItem('jannat_high_score', highScore); 
+            }
+            
+            document.getElementById('deathMessage').innerText = reason;
+            document.getElementById('finalJannat').innerText = jannatScore;
+            document.getElementById('finalDemocracy').innerText = democracyScore;
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+            document.getElementById('ui-layer').classList.add('opacity-50');
+        }
+
+        function resetGame() { 
+            startGame(); 
+        }
+
+        // Initial setup
+        player.init();
+    </script>
+</body>
+</html>
